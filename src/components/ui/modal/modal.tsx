@@ -15,9 +15,18 @@ export const ModalUI = memo(function ModalUI({
     <>
       <div className={styles.modal}>
         <div className={styles.header}>
-          <h3 className="text text_type_main-large">{title}</h3>
-          <button className={styles.button} type="button" aria-label="Закрыть">
-            <CloseIcon type="primary" onClick={onClose} />
+          {typeof title === 'string' ? (
+            <h3 className="text text_type_main-large">{title}</h3>
+          ) : (
+            title
+          )}
+          <button
+            className={styles.button}
+            type="button"
+            aria-label="Закрыть"
+            onClick={onClose}
+          >
+            <CloseIcon type="primary" />
           </button>
         </div>
         <div className={styles.content}>{children}</div>

@@ -1,19 +1,27 @@
+import { loadFeed, selectFeed } from '@slices/orders';
 import { Preloader } from '@ui';
 import { FeedUI } from '@ui-pages';
+import { useCallback } from 'react';
 
-import type { TOrder } from '@utils-types';
+import { useOrderUpdates } from '@hooks/useOrderUpdates';
+import { useDispatch, useSelector } from '@services/store';
 
 export const Feed = (): React.JSX.Element => {
-  // TODO: Взять переменную из стора
-  const orders: TOrder[] = [];
+  const dispatch = useDispatch();
+  const { orders, isLoading, error } = useSelector(selectFeed);
 
-  const handleGetFeeds = (): void => {
-    // TODO: Запросить ленту заказов
-  };
+  const handleGetFeeds = useCallback(() => {
+    void dispatch(loadFeed());
+  }, [dispatch]);
 
-  if (!orders.length) {
-    return <Preloader />;
-  }
+  useOrderUpdates(handleGetFeeds);
 
-  return <FeedUI orders={orders} handleGetFeeds={handleGetFeeds} />;
+  if (isLoading && !orders.length) return <Preloader />;
+
+  return (
+    <>
+      {error && <p className="text text_type_main-default">{error}</p>}
+      <FeedUI orders={orders} handleGetFeeds={handleGetFeeds} />
+    </>
+  );
 };

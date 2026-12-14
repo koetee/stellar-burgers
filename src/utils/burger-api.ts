@@ -28,40 +28,51 @@ const toApiError = (payload: unknown): Error => {
   return new Error(message, { cause: payload });
 };
 
+const checkSuccess = <T extends TServerResponse>(data: T): T => {
+  if (!data.success) throw toApiError(data);
+  return data;
+};
+
 type TRefreshResponse = TServerResponse<{
   refreshToken: string;
   accessToken: string;
 }>;
 
-export const refreshToken = (): Promise<TRefreshResponse> =>
-  fetch(`${URL}/auth/token`, {
+export const refreshToken = (): Promise<TRefreshResponse> => {
+  const token = localStorage.getItem('refreshToken');
+  return fetch(`${URL}/auth/token`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
     },
-    body: JSON.stringify({
-      token: localStorage.getItem('refreshToken'),
-    }),
+    body: JSON.stringify({ token }),
   })
     .then((res) => checkResponse<TRefreshResponse>(res))
     .then((refreshData) => {
-      if (!refreshData.success) {
+      if (!refreshData.success || token !== localStorage.getItem('refreshToken')) {
         return Promise.reject(toApiError(refreshData));
       }
       localStorage.setItem('refreshToken', refreshData.refreshToken);
       setCookie('accessToken', refreshData.accessToken);
       return refreshData;
     });
+};
 
 export const fetchWithRefresh = async <T>(
   url: RequestInfo,
   options: RequestInit
 ): Promise<T> => {
+  const token = localStorage.getItem('refreshToken');
   try {
     const res = await fetch(url, options);
     return await checkResponse<T>(res);
   } catch (err) {
-    if ((err as { message: string }).message === 'jwt expired') {
+    if (
+      err instanceof Error &&
+      err.message === 'jwt expired' &&
+      token &&
+      token === localStorage.getItem('refreshToken')
+    ) {
       const refreshData = await refreshToken();
       if (options.headers) {
         (options.headers as Record<string, string>).authorization =
@@ -143,7 +154,9 @@ export const getOrderByNumberApi = (number: number): Promise<TOrderResponse> =>
     headers: {
       'Content-Type': 'application/json',
     },
-  }).then((res) => checkResponse<TOrderResponse>(res));
+  })
+    .then((res) => checkResponse<TOrderResponse>(res))
+    .then(checkSuccess);
 
 export type TRegisterData = {
   email: string;
@@ -228,7 +241,7 @@ export const getUserApi = (): Promise<TUserResponse> =>
     headers: {
       authorization: getCookie('accessToken'),
     } as HeadersInit,
-  });
+  }).then(checkSuccess);
 
 export const updateUserApi = (user: Partial<TRegisterData>): Promise<TUserResponse> =>
   fetchWithRefresh<TUserResponse>(`${URL}/auth/user`, {
@@ -238,7 +251,7 @@ export const updateUserApi = (user: Partial<TRegisterData>): Promise<TUserRespon
       authorization: getCookie('accessToken'),
     } as HeadersInit,
     body: JSON.stringify(user),
-  });
+  }).then(checkSuccess);
 
 export const logoutApi = (): Promise<TServerResponse> =>
   fetch(`${URL}/auth/logout`, {
@@ -249,4 +262,6 @@ export const logoutApi = (): Promise<TServerResponse> =>
     body: JSON.stringify({
       token: localStorage.getItem('refreshToken'),
     }),
-  }).then((res) => checkResponse<TServerResponse>(res));
+  })
+    .then((res) => checkResponse<TServerResponse>(res))
+    .then(checkSuccess);

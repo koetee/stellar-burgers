@@ -10,7 +10,9 @@ export const IngredientDetails = (): React.JSX.Element => {
   const ingredients = useSelector(selectIngredients);
   const ingredientData = ingredients.find((ingredient) => ingredient._id === id);
 
-  if (!ingredientData) return <NotFound404 />;
-
-  return <IngredientDetailsUI ingredientData={ingredientData} />;
+  return ingredientData ? (
+    <IngredientDetailsUI ingredientData={ingredientData} />
+  ) : (
+    <NotFound404 />
+  );
 };

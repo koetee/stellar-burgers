@@ -64,12 +64,19 @@ export const OrderInfo = ({ number }: { number: number }): React.JSX.Element => 
     };
   }, [orderData, ingredients]);
 
-  if (!orderInfo) {
-    if (details.isLoading || details.number !== number) return <Preloader />;
-    if (details.error)
-      return <p className="text text_type_main-default">{details.error}</p>;
-    return <NotFound404 />;
+  if (!orderInfo && (details.isLoading || details.number !== number)) {
+    return (
+      <>
+        <Preloader />
+      </>
+    );
   }
 
-  return <OrderInfoUI orderInfo={orderInfo} />;
+  return orderInfo ? (
+    <OrderInfoUI orderInfo={orderInfo} />
+  ) : details.error ? (
+    <p className="text text_type_main-default">{details.error}</p>
+  ) : (
+    <NotFound404 />
+  );
 };

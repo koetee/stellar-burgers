@@ -35,9 +35,9 @@ export const ResetPassword = (): React.JSX.Element => {
     }
   }, [navigate, state]);
 
-  if (isLoading) return <Preloader />;
-
-  return (
+  return isLoading ? (
+    <Preloader />
+  ) : (
     <ResetPasswordUI
       errorText={errorText}
       password={password}

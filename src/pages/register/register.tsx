@@ -20,9 +20,9 @@ export const Register = (): React.JSX.Element => {
     });
   };
 
-  if (isLoading) return <Preloader />;
-
-  return (
+  return isLoading ? (
+    <Preloader />
+  ) : (
     <RegisterUI
       errorText={errorText}
       email={email}

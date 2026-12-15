@@ -18,15 +18,23 @@ export const ProtectedRoute = ({
   const location = useLocation();
   const state = location.state as RouteState | null;
 
-  if (!isAuthChecked) return <Preloader />;
-
-  if (onlyGuest && user) {
-    return <Navigate to={state?.from ?? '/'} replace />;
+  if (!isAuthChecked) {
+    return (
+      <>
+        <Preloader />
+      </>
+    );
   }
 
-  if (!onlyGuest && !user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
+  const canAccess = onlyGuest ? !user : Boolean(user);
 
-  return <Outlet />;
+  return canAccess ? (
+    <Outlet />
+  ) : (
+    <Navigate
+      to={onlyGuest ? (state?.from ?? '/') : '/login'}
+      state={onlyGuest ? undefined : { from: location }}
+      replace
+    />
+  );
 };

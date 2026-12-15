@@ -10,19 +10,18 @@ import {
   Register,
   ResetPassword,
 } from '@pages';
-import { loadIngredients, selectIngredientsState } from '@slices/ingredients';
+import { loadIngredients } from '@slices/ingredients';
 import { checkAuth } from '@slices/user';
-import { Preloader } from '@ui';
 import { clsx } from 'clsx';
 import { useEffect, useState } from 'react';
 import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 
+import { IngredientsLoader } from '@components/ingredients-loader/ingredients-loader';
 import { ProtectedRoute } from '@components/protected-route/protected-route';
-import { useDispatch, useSelector } from '@services/store';
+import { useDispatch } from '@services/store';
 import { formatOrderNumber } from '@utils/formatOrderNumber';
 
 import type { RouteState } from './type';
-import type { IngredientsState } from '@slices/ingredients';
 
 import '../../index.css';
 
@@ -30,7 +29,6 @@ import styles from './app.module.css';
 
 const App = (): React.JSX.Element => {
   const dispatch = useDispatch();
-  const ingredients = useSelector(selectIngredientsState);
 
   useEffect(() => {
     void dispatch(loadIngredients());
@@ -40,39 +38,12 @@ const App = (): React.JSX.Element => {
   return (
     <div className={styles.app}>
       <AppHeader />
-      <AppContent {...ingredients} />
+      <RouteComponent />
     </div>
   );
 };
 
 export default App;
-
-const AppContent = ({
-  ingredients,
-  isLoading,
-  error,
-}: IngredientsState): React.JSX.Element => {
-  if (isLoading) {
-    return <Preloader />;
-  }
-
-  const messageClass = clsx(styles.message, 'text text_type_main-medium');
-
-  if (error) {
-    return (
-      <p className={messageClass}>
-        Не удалось загрузить ингредиенты
-        {error.message ? `: ${error.message}` : '.'}
-      </p>
-    );
-  }
-
-  if (!ingredients.length) {
-    return <p className={messageClass}>Нет ингредиентов</p>;
-  }
-
-  return <RouteComponent />;
-};
 
 const Details = ({ isModal }: { isModal: boolean }): React.JSX.Element => {
   const { number } = useParams();
@@ -83,11 +54,19 @@ const Details = ({ isModal }: { isModal: boolean }): React.JSX.Element => {
     number &&
     (!/^\d+$/.test(number) || !Number.isSafeInteger(orderNumber) || orderNumber < 1)
   ) {
-    return <NotFound404 />;
+    return (
+      <>
+        <NotFound404 />
+      </>
+    );
   }
 
   const title = number ? `#${formatOrderNumber(orderNumber)}` : 'Детали ингредиента';
-  const content = number ? <OrderInfo number={orderNumber} /> : <IngredientDetails />;
+  const content = (
+    <IngredientsLoader>
+      {number ? <OrderInfo number={orderNumber} /> : <IngredientDetails />}
+    </IngredientsLoader>
+  );
 
   const heading = (
     <h1
@@ -136,7 +115,14 @@ const RouteComponent = (): React.JSX.Element => {
   return (
     <>
       <Routes location={background ?? location}>
-        <Route path="/" element={<ConstructorPage />} />
+        <Route
+          path="/"
+          element={
+            <IngredientsLoader>
+              <ConstructorPage />
+            </IngredientsLoader>
+          }
+        />
         <Route path="/feed" element={<Feed />} />
         <Route element={<ProtectedRoute onlyGuest />}>
           <Route path="/login" element={<Login />} />

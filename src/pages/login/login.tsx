@@ -19,9 +19,9 @@ export const Login = (): React.JSX.Element => {
     });
   };
 
-  if (isLoading) return <Preloader />;
-
-  return (
+  return isLoading ? (
+    <Preloader />
+  ) : (
     <LoginUI
       errorText={errorText}
       email={email}

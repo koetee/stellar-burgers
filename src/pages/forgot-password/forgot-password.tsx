@@ -29,9 +29,9 @@ export const ForgotPassword = (): React.JSX.Element => {
     });
   };
 
-  if (isLoading) return <Preloader />;
-
-  return (
+  return isLoading ? (
+    <Preloader />
+  ) : (
     <ForgotPasswordUI
       errorText={errorText}
       email={email}

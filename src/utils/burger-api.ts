@@ -38,51 +38,75 @@ type TRefreshResponse = TServerResponse<{
   accessToken: string;
 }>;
 
-export const refreshToken = (): Promise<TRefreshResponse> => {
+type TSession = {
+  token: string | null;
+  pendingRefresh?: Promise<TRefreshResponse>;
+};
+
+let currentSession: TSession | undefined;
+
+const getSession = (): TSession => {
   const token = localStorage.getItem('refreshToken');
-  return fetch(`${URL}/auth/token`, {
+  if (currentSession?.token !== token) currentSession = { token };
+  return currentSession;
+};
+
+export const refreshToken = (): Promise<TRefreshResponse> => {
+  const session = getSession();
+  if (session.pendingRefresh) return session.pendingRefresh;
+
+  session.pendingRefresh = fetch(`${URL}/auth/token`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
     },
-    body: JSON.stringify({ token }),
+    body: JSON.stringify({ token: session.token }),
   })
     .then((res) => checkResponse<TRefreshResponse>(res))
     .then((refreshData) => {
-      if (!refreshData.success || token !== localStorage.getItem('refreshToken')) {
+      if (!refreshData.success || session !== getSession()) {
         return Promise.reject(toApiError(refreshData));
       }
       localStorage.setItem('refreshToken', refreshData.refreshToken);
       setCookie('accessToken', refreshData.accessToken);
+      session.token = refreshData.refreshToken;
       return refreshData;
+    })
+    .finally(() => {
+      session.pendingRefresh = undefined;
     });
+  return session.pendingRefresh;
 };
 
 export const fetchWithRefresh = async <T>(
   url: RequestInfo,
   options: RequestInit
 ): Promise<T> => {
-  const token = localStorage.getItem('refreshToken');
+  const session = getSession();
   try {
     const res = await fetch(url, options);
     return await checkResponse<T>(res);
   } catch (err) {
     if (
-      err instanceof Error &&
-      err.message === 'jwt expired' &&
-      token &&
-      token === localStorage.getItem('refreshToken')
+      !(err instanceof Error) ||
+      err.message !== 'jwt expired' ||
+      !session.token ||
+      session !== getSession()
     ) {
-      const refreshData = await refreshToken();
-      if (options.headers) {
-        (options.headers as Record<string, string>).authorization =
-          refreshData.accessToken;
-      }
-      const res = await fetch(url, options);
-      return await checkResponse<T>(res);
-    } else {
-      return Promise.reject(toApiError(err));
+      throw err;
     }
+
+    const headers = new Headers(options.headers);
+    const accessToken = getCookie('accessToken');
+    const authorization =
+      accessToken && accessToken !== headers.get('authorization')
+        ? accessToken
+        : (await refreshToken()).accessToken;
+
+    if (session !== getSession()) throw err;
+    headers.set('authorization', authorization);
+    const res = await fetch(url, { ...options, headers });
+    return checkResponse<T>(res);
   }
 };
 

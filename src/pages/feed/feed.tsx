@@ -16,9 +16,9 @@ export const Feed = (): React.JSX.Element => {
 
   useOrderUpdates(handleGetFeeds);
 
-  if (isLoading && !orders.length) return <Preloader />;
-
-  return (
+  return isLoading && !orders.length ? (
+    <Preloader />
+  ) : (
     <>
       {error && <p className="text text_type_main-default">{error}</p>}
       <FeedUI orders={orders} handleGetFeeds={handleGetFeeds} />

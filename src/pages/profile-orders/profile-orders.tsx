@@ -1,5 +1,4 @@
 import { loadHistory, selectHistory } from '@slices/orders';
-import { Preloader } from '@ui';
 import { ProfileOrdersUI } from '@ui-pages';
 import { useCallback } from 'react';
 
@@ -16,12 +15,10 @@ export const ProfileOrders = (): React.JSX.Element => {
 
   useOrderUpdates(handleGetOrders);
 
-  if (requestId && !orders) return <Preloader />;
-
   return (
     <>
       {error && <p className="text text_type_main-default">{error}</p>}
-      <ProfileOrdersUI orders={orders ?? []} />
+      <ProfileOrdersUI orders={orders ?? []} isLoading={!!requestId && !orders} />
     </>
   );
 };

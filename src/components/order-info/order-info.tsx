@@ -1,23 +1,30 @@
+import { NotFound404 } from '@pages';
+import { selectIngredients } from '@slices/ingredients';
+import { loadOrder, selectOrderByNumber, selectOrderDetails } from '@slices/orders';
 import { Preloader, OrderInfoUI } from '@ui';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import { useMatch } from 'react-router-dom';
+
+import { useDispatch, useSelector } from '@services/store';
 
 import type { TIngredient } from '@utils-types';
 
-export const OrderInfo = (): React.JSX.Element => {
-  /** TODO: взять переменные orderData и ingredients из стора */
-  const orderData = {
-    createdAt: '',
-    ingredients: [],
-    _id: '',
-    status: '',
-    name: '',
-    updatedAt: 'string',
-    number: 0,
-  };
+export const OrderInfo = ({ number }: { number: number }): React.JSX.Element => {
+  const dispatch = useDispatch();
+  const isProfile = Boolean(useMatch('/profile/orders/:number'));
+  const ingredients = useSelector(selectIngredients);
+  const listedOrder = useSelector((state) =>
+    selectOrderByNumber(state, number, isProfile)
+  );
+  const details = useSelector(selectOrderDetails);
+  const orderData = listedOrder ?? (details.number === number ? details.order : null);
 
-  const ingredients: TIngredient[] = [];
+  useEffect(() => {
+    if (!listedOrder) {
+      void dispatch(loadOrder(number));
+    }
+  }, [dispatch, number, listedOrder]);
 
-  /* Готовим данные для отображения */
   const orderInfo = useMemo(() => {
     if (!orderData || !ingredients.length) return null;
 
@@ -57,9 +64,19 @@ export const OrderInfo = (): React.JSX.Element => {
     };
   }, [orderData, ingredients]);
 
-  if (!orderInfo) {
-    return <Preloader />;
+  if (!orderInfo && (details.isLoading || details.number !== number)) {
+    return (
+      <>
+        <Preloader />
+      </>
+    );
   }
 
-  return <OrderInfoUI orderInfo={orderInfo} />;
+  return orderInfo ? (
+    <OrderInfoUI orderInfo={orderInfo} />
+  ) : details.error ? (
+    <p className="text text_type_main-default">{details.error}</p>
+  ) : (
+    <NotFound404 />
+  );
 };

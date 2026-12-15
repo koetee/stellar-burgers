@@ -1,10 +1,24 @@
+import { loadHistory, selectHistory } from '@slices/orders';
 import { ProfileOrdersUI } from '@ui-pages';
+import { useCallback } from 'react';
 
-import type { TOrder } from '@utils-types';
+import { useOrderUpdates } from '@hooks/useOrderUpdates';
+import { useDispatch, useSelector } from '@services/store';
 
 export const ProfileOrders = (): React.JSX.Element => {
-  /** TODO: взять переменную из стора */
-  const orders: TOrder[] = [];
+  const dispatch = useDispatch();
+  const { orders, requestId, error } = useSelector(selectHistory);
 
-  return <ProfileOrdersUI orders={orders} />;
+  const handleGetOrders = useCallback(() => {
+    void dispatch(loadHistory());
+  }, [dispatch]);
+
+  useOrderUpdates(handleGetOrders);
+
+  return (
+    <>
+      {error && <p className="text text_type_main-default">{error}</p>}
+      <ProfileOrdersUI orders={orders ?? []} isLoading={!!requestId && !orders} />
+    </>
+  );
 };

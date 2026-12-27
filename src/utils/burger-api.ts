@@ -28,50 +28,85 @@ const toApiError = (payload: unknown): Error => {
   return new Error(message, { cause: payload });
 };
 
+const checkSuccess = <T extends TServerResponse>(data: T): T => {
+  if (!data.success) throw toApiError(data);
+  return data;
+};
+
 type TRefreshResponse = TServerResponse<{
   refreshToken: string;
   accessToken: string;
 }>;
 
-export const refreshToken = (): Promise<TRefreshResponse> =>
-  fetch(`${URL}/auth/token`, {
+type TSession = {
+  token: string | null;
+  pendingRefresh?: Promise<TRefreshResponse>;
+};
+
+let currentSession: TSession | undefined;
+
+const getSession = (): TSession => {
+  const token = localStorage.getItem('refreshToken');
+  if (currentSession?.token !== token) currentSession = { token };
+  return currentSession;
+};
+
+export const refreshToken = (): Promise<TRefreshResponse> => {
+  const session = getSession();
+  if (session.pendingRefresh) return session.pendingRefresh;
+
+  session.pendingRefresh = fetch(`${URL}/auth/token`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
     },
-    body: JSON.stringify({
-      token: localStorage.getItem('refreshToken'),
-    }),
+    body: JSON.stringify({ token: session.token }),
   })
     .then((res) => checkResponse<TRefreshResponse>(res))
     .then((refreshData) => {
-      if (!refreshData.success) {
+      if (!refreshData.success || session !== getSession()) {
         return Promise.reject(toApiError(refreshData));
       }
       localStorage.setItem('refreshToken', refreshData.refreshToken);
       setCookie('accessToken', refreshData.accessToken);
+      session.token = refreshData.refreshToken;
       return refreshData;
+    })
+    .finally(() => {
+      session.pendingRefresh = undefined;
     });
+  return session.pendingRefresh;
+};
 
 export const fetchWithRefresh = async <T>(
   url: RequestInfo,
   options: RequestInit
 ): Promise<T> => {
+  const session = getSession();
   try {
     const res = await fetch(url, options);
     return await checkResponse<T>(res);
   } catch (err) {
-    if ((err as { message: string }).message === 'jwt expired') {
-      const refreshData = await refreshToken();
-      if (options.headers) {
-        (options.headers as Record<string, string>).authorization =
-          refreshData.accessToken;
-      }
-      const res = await fetch(url, options);
-      return await checkResponse<T>(res);
-    } else {
-      return Promise.reject(toApiError(err));
+    if (
+      !(err instanceof Error) ||
+      err.message !== 'jwt expired' ||
+      !session.token ||
+      session !== getSession()
+    ) {
+      throw err;
     }
+
+    const headers = new Headers(options.headers);
+    const accessToken = getCookie('accessToken');
+    const authorization =
+      accessToken && accessToken !== headers.get('authorization')
+        ? accessToken
+        : (await refreshToken()).accessToken;
+
+    if (session !== getSession()) throw err;
+    headers.set('authorization', authorization);
+    const res = await fetch(url, { ...options, headers });
+    return checkResponse<T>(res);
   }
 };
 
@@ -143,7 +178,9 @@ export const getOrderByNumberApi = (number: number): Promise<TOrderResponse> =>
     headers: {
       'Content-Type': 'application/json',
     },
-  }).then((res) => checkResponse<TOrderResponse>(res));
+  })
+    .then((res) => checkResponse<TOrderResponse>(res))
+    .then(checkSuccess);
 
 export type TRegisterData = {
   email: string;
@@ -228,7 +265,7 @@ export const getUserApi = (): Promise<TUserResponse> =>
     headers: {
       authorization: getCookie('accessToken'),
     } as HeadersInit,
-  });
+  }).then(checkSuccess);
 
 export const updateUserApi = (user: Partial<TRegisterData>): Promise<TUserResponse> =>
   fetchWithRefresh<TUserResponse>(`${URL}/auth/user`, {
@@ -238,7 +275,7 @@ export const updateUserApi = (user: Partial<TRegisterData>): Promise<TUserRespon
       authorization: getCookie('accessToken'),
     } as HeadersInit,
     body: JSON.stringify(user),
-  });
+  }).then(checkSuccess);
 
 export const logoutApi = (): Promise<TServerResponse> =>
   fetch(`${URL}/auth/logout`, {
@@ -249,4 +286,6 @@ export const logoutApi = (): Promise<TServerResponse> =>
     body: JSON.stringify({
       token: localStorage.getItem('refreshToken'),
     }),
-  }).then((res) => checkResponse<TServerResponse>(res));
+  })
+    .then((res) => checkResponse<TServerResponse>(res))
+    .then(checkSuccess);

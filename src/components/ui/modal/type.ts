@@ -1,7 +1,1 @@
-import type { ReactNode } from 'react';
-
-export type TModalUIProps = {
-  title: string;
-  onClose: () => void;
-  children?: ReactNode;
-};
+export type { TModalProps as TModalUIProps } from '@components/modal/type';

@@ -9,6 +9,7 @@
 
 .img_wrap {
   position: relative;
+  flex-shrink: 0;
   width: 64px;
   height: 64px;
   background: linear-gradient(63.18deg, #801ab3 0%, #4c4cff 100%);
@@ -41,12 +42,14 @@
   align-items: center;
 }
 
-.quantity {
+.item .quantity {
   margin-left: auto;
+  white-space: nowrap;
 }
 
 .list {
   max-height: 320px;
+  margin-top: 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;
@@ -67,6 +70,6 @@
   align-items: center;
 }
 
-.total {
+.bottom .total {
   margin-left: auto;
 }

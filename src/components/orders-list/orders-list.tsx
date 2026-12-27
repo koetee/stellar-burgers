@@ -1,6 +1,8 @@
 import { OrdersListUI } from '@ui';
 import { memo } from 'react';
 
+import { IngredientsLoader } from '@components/ingredients-loader/ingredients-loader';
+
 import type { OrdersListProps } from './type';
 
 export const OrdersList = memo(function OrdersList({
@@ -10,5 +12,9 @@ export const OrdersList = memo(function OrdersList({
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 
-  return <OrdersListUI orderByDate={orderByDate} />;
+  return (
+    <IngredientsLoader>
+      <OrdersListUI orderByDate={orderByDate} />
+    </IngredientsLoader>
+  );
 });

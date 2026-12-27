@@ -31,7 +31,6 @@ export default defineConfig(({ mode }) => {
       enabledMode: ['development'],
       esmExport: true
     }), tsconfigPaths()],
-    base: '',
     css: {
       modules: { generateScopedName }
     },

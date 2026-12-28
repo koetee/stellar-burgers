@@ -32,14 +32,14 @@ describe('Редьюсер конструктора бургера', () => {
   });
 
   it('добавляет ещё одну такую же начинку с отдельным идентификатором', () => {
-    const first = addIngredient(patty);
-    const second = addIngredient(patty);
-    const state = burgerConstructorReducer(emptyBurger, first);
+    const firstAddAction = addIngredient(patty);
+    const secondAddAction = addIngredient(patty);
+    const state = burgerConstructorReducer(emptyBurger, firstAddAction);
 
-    expect(second.payload.id).not.toBe(first.payload.id);
-    expect(burgerConstructorReducer(state, second)).toEqual({
+    expect(secondAddAction.payload.id).not.toBe(firstAddAction.payload.id);
+    expect(burgerConstructorReducer(state, secondAddAction)).toEqual({
       bun: null,
-      ingredients: [first.payload, second.payload],
+      ingredients: [firstAddAction.payload, secondAddAction.payload],
     });
   });
 
